@@ -48,7 +48,11 @@ ExecStartPre=/home/Franklin/franklin-radicale/franklin/deploy/render-config.sh
 # so a totally broken deployment and a correctly-secured one look IDENTICAL to
 # that probe. Without this gate the unit would go green while every user on
 # the system was locked out.
-ExecStartPre=/usr/bin/docker exec postgres-prod pg_isready -h 127.0.0.1 -q
+#
+# It WAITS, bounded (2 minutes): at boot postgres-prod starts beside this unit,
+# and on 2026-11-30 a single pg_isready ran 2 s after the container started,
+# failed, and left the calendar down until a hand start. See the script.
+ExecStartPre=/home/Franklin/franklin-radicale/franklin/deploy/wait-for-postgres.sh
 
 ExecStart=/usr/bin/docker compose -f docker-compose.yml up -d --wait
 ExecStop=/usr/bin/docker compose -f docker-compose.yml down
@@ -56,7 +60,8 @@ ExecStop=/usr/bin/docker compose -f docker-compose.yml down
 # `up -d --wait` blocks until the healthcheck passes, and that healthcheck
 # asserts an unauthenticated PROPFIND returns 401. So a green unit means the
 # app is up AND auth is enforced -- not merely that a container started.
-TimeoutStartSec=300
+# Covers the 2-minute Postgres wait plus `up --wait`.
+TimeoutStartSec=420
 
 [Install]
 WantedBy=multi-user.target
